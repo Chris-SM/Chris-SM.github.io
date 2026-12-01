@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campeões parecidos – Similaridade do Cosseno</title>
+<style>
+  :root { --bg:#0b1020; --card:#151c33; --txt:#e8ecf8; --mut:#8e99b8; --acc:#c8aa6e; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--txt); }
+  header { padding:24px 16px 8px; text-align:center; }
+  h1 { margin:0 0 6px; font-size:1.5rem; color:var(--acc); }
+  header p { margin:0; color:var(--mut); font-size:.9rem; }
+  main { max-width:900px; margin:0 auto; padding:16px; }
+  input { width:100%; padding:12px 14px; font-size:1rem; border-radius:10px; border:1px solid #2a3558; background:var(--card); color:var(--txt); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(72px,1fr)); gap:8px; margin:14px 0; max-height:240px; overflow-y:auto; }
+  .chip { cursor:pointer; text-align:center; font-size:.7rem; color:var(--mut); }
+  .chip img { width:100%; border-radius:8px; border:2px solid transparent; }
+  .chip:hover img { border-color:var(--acc); }
+  .card { background:var(--card); border-radius:14px; padding:16px; margin-top:12px; }
+  .top { display:flex; gap:14px; align-items:center; }
+  .top img { width:84px; height:84px; border-radius:12px; }
+  .top h2 { margin:0; } .top span { color:var(--mut); }
+  .lore { color:var(--mut); font-size:.9rem; line-height:1.5; max-height:150px; overflow-y:auto; margin-top:12px; }
+  h3 { margin:0 0 10px; font-size:1rem; }
+  .row { display:flex; align-items:center; gap:10px; padding:8px 0; cursor:pointer; }
+  .row img { width:44px; height:44px; border-radius:8px; }
+  .bar { flex:1; }
+  .bar b { display:flex; justify-content:space-between; font-size:.9rem; }
+  .track { height:6px; background:#2a3558; border-radius:3px; margin-top:5px; }
+  .fill { height:100%; background:var(--acc); border-radius:3px; }
+  footer { text-align:center; color:var(--mut); font-size:.75rem; padding:20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Campeões parecidos</h1>
+  <p>Similaridade do cosseno entre os lores, usando embeddings (all-MiniLM-L6-v2)</p>
+</header>
+<main>
+  <input id="busca" placeholder="Buscar campeão (ex.: Ahri, Yasuo...)" autocomplete="off">
+  <div class="grid" id="grid"></div>
+  <div id="detalhe"></div>
+</main>
+<footer id="rodape"></footer>
+<script>
+let dados = {}, lista = [];
+const $ = id => document.getElementById(id);
+
+function desenharGrade(filtro = "") {
+  const f = filtro.trim().toLowerCase();
+  $("grid").innerHTML = lista
+    .filter(c => c.nome.toLowerCase().includes(f))
+    .map(c => `<div class="chip" onclick="mostrar('${c.id}')">
+      <img loading="lazy" src="${c.imagem}" alt="${c.nome}">${c.nome}</div>`).join("");
+}
+
+function mostrar(id) {
+  const c = dados[id];
+  if (!c) return;
+  $("detalhe").innerHTML = `
+    <div class="card">
+      <div class="top"><img src="${c.imagem}" alt="${c.nome}">
+        <div><h2>${c.nome}</h2><span>${c.titulo}</span></div></div>
+      <div class="lore">${c.lore}</div>
+    </div>
+    <div class="card">
+      <h3>Os 5 lores mais parecidos</h3>
+      ${c.parecidos.map(p => `
+        <div class="row" onclick="mostrar('${p.id}')">
+          <img src="${dados[p.id].imagem}" alt="${p.nome}">
+          <div class="bar"><b><span>${p.nome}</span><span>${(p.score * 100).toFixed(1)}%</span></b>
+            <div class="track"><div class="fill" style="width:${p.score * 100}%"></div></div></div>
+        </div>`).join("")}
+    </div>`;
+  window.scrollTo({ top: $("detalhe").offsetTop - 80, behavior: "smooth" });
+}
+
+fetch("data.json").then(r => r.json()).then(d => {
+  lista = d.campeoes;
+  lista.forEach(c => dados[c.id] = c);
+  $("rodape").textContent = `Dados da Riot (Data Dragon v${d.versao}) · ${lista.length} campeões`;
+  desenharGrade();
+  $("busca").addEventListener("input", e => desenharGrade(e.target.value));
+  mostrar(lista[0].id);
+});
+</script>
+</body>
+</html>
